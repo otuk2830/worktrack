@@ -89,6 +89,7 @@ h2{font-size:17px;margin:0;font-weight:700}
 .go{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .go .v{font-size:22px;font-weight:800}
 .chev{font-size:22px;color:var(--mute)}
+.day .ot em{font-style:normal;margin-left:2px;opacity:.75}
 .lvnm{background:none;border:0;padding:0;margin:0;text-align:left;color:inherit;font:inherit;flex:1;min-width:0}.lvnm b{display:block;font-weight:700}.addnm{color:var(--acc)}
 .opts{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
 .opt{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:none;color:var(--ink);font:inherit}
@@ -285,7 +286,7 @@ const defSt=d=>isWD(d)?'work':'off';
 const statusOf=d=>S.days[d]?.st||defSt(d);
 function classify(d,x){const m=x.ot|0;if(m<=0)return null;const st=x.st||defSt(d);
  const R=ruleAt(d),dm=dayAt(d),reg=st==='work'?dm:st==='half'?dm/2:st==='hrs'?Math.max(0,dm-(x.lvm|0)):0;
- const hi=x.cat?x.cat[1]==='2':x.mul?x.mul==='2':dow(d)===0,mul=hi?R.mS:R.mW,total=reg+m,elig=R.thr!==''&&R.thr!=null&&R.sh>0&&total>=R.thr*60;
+ const hi=x.cat?x.cat[1]==='2':x.mul?String(x.mul)==='2':dow(d)===0,mul=hi?R.mS:R.mW,total=reg+m,elig=R.thr!==''&&R.thr!=null&&R.sh>0&&total>=R.thr*60;
  const cat=x.cat||(elig?(hi?'s2':'s15'):(hi?'b2':'b15'));const rate=rateAt(d)[cat];
  return{m,mul,cat,rate,elig,total,reg,pay:m*R5(rate)/60000,forced:!!x.cat}}
 const otInfo=d=>S.days[d]?classify(d,S.days[d]):null;
@@ -404,7 +405,7 @@ const f=(label,html)=>`<label class="f"><span>${label}</span>${html}</label>`;
 function vCal(){const t=todayISO(),first=calM+'-01',start=iso(monT(first)),last=add(addM(calM,1)+'-01',-1);let cells='';
  for(let d=start;d<=last||dow(d)!==1;d=add(d,1)){const st=statusOf(d),o=otInfo(d),b=blockOf(d),sh=shiftOf(d);
   const cls=st==='work'?sh:st==='leave'?'AL':(st==='half'||st==='hrs')?'H'+sh:st==='sick'?'SK':st==='bank'?'BH':'';
-  cells+=`<button class="day ${cls}${b&&b.start===d?' bs':''}${d.slice(0,7)!==calM?' out':''}${d===t?' today':''}" data-a="day" data-v="${d}" aria-label="${fd(d,{weekday:'long',month:'long'})}: ${st==='work'?(sh==='E'?'early':'late')+' shift':STS[st]}${o?', '+hrs(o.m)+' overtime':''}">${+d.slice(8)}${st==='sick'?'<small>Sick</small>':st==='bank'?'<small>BH</small>':''}${o?`<span class="ot">+${hrs(o.m)}</span>`:''}</button>`}
+  cells+=`<button class="day ${cls}${b&&b.start===d?' bs':''}${d.slice(0,7)!==calM?' out':''}${d===t?' today':''}" data-a="day" data-v="${d}" aria-label="${fd(d,{weekday:'long',month:'long'})}: ${st==='work'?(sh==='E'?'early':'late')+' shift':STS[st]}${o?', '+hrs(o.m)+' overtime':''}">${+d.slice(8)}${st==='sick'?'<small>Sick</small>':st==='bank'?'<small>BH</small>':''}${o?`<span class="ot">+${hrs(o.m)}${(S.days[d]||{}).mul?'<em>×'+rT(o.mul)+'</em>':''}</span>`:''}</button>`}
   return`<div class="top c"><button class="circ" data-a="calGo" data-v="-1" aria-label="Previous month">‹</button><div class="t"><h1>${pmName(calM)}</h1>${calM!==t.slice(0,7)?'<button class="btn link" data-a="calToday">Back to today</button>':''}</div><button class="circ" data-a="calGo" data-v="1" aria-label="Next month">›</button></div>
  <div class="cal">${['M','T','W','T','F','S','S'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells}</div>
  <div class="legend"><span><i class="sw" style="background:var(--early)"></i>Early</span><span><i class="sw" style="background:var(--late)"></i>Late</span><span><i class="sw" style="background:var(--leave)"></i>Holiday</span><span><i class="sw" style="background:var(--acc);width:4px"></i>New pay block</span></div>
@@ -430,7 +431,7 @@ function vPay(){const L=payList(),np=nextPm(),pm=payPm&&L.includes(payPm)?payPm:
   <div class="sec">DEDUCTIONS</div>${c.tax<0?`<div class="ln"><span>Tax refund<span class="s">overpaid earlier this tax year</span></span><span class="r">+${money(-c.tax)}</span></div>`:`<div class="ln"><span>Tax<span class="s">${esc(c.code)}${codeNote(c.code)?' · '+codeNote(c.code):''}</span></span><span class="r neg">−${money(c.tax)}</span></div>`}<div class="ln"><span>National Insurance</span><span class="r neg">−${money(c.ni)}</span></div>${c.AT.map(x=>`<div class="ln"><span>${esc(x.l)}<span class="s">after tax</span></span><span class="r neg">${money(x.p)}</span></div>`).join('')}
   <div class="ln tot"><span>Take-home</span><span class="r">${money(c.net)}</span></div>
   ${act?`<p class="sub" style="margin:8px 0 0">${Math.abs(P(a.net)-c.net)<=1?'✓ Matches your payslip.':`Your payslip says ${money(P(a.net))}, ${money(Math.abs(P(a.net)-c.net))} ${P(a.net)>c.net?'more':'less'} than this estimate.`}</p>`:''}</div>`}`}
- ${(b&&payOf(b)<=todayISO())||act?`<div class="btns"><button class="btn" data-a="shPayslip">${act?'Edit payslip':'Add payslip'}</button><button class="btn" data-a="shExtra">Extra pay</button></div>`:`<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="shExtra">Extra pay</button></div>`}<p class="foot">WorkTrack v1.29 · 28 Nov 2026</p>`}
+ ${(b&&payOf(b)<=todayISO())||act?`<div class="btns"><button class="btn" data-a="shPayslip">${act?'Edit payslip':'Add payslip'}</button><button class="btn" data-a="shExtra">Extra pay</button></div>`:`<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="shExtra">Extra pay</button></div>`}<p class="foot">WorkTrack v1.30 · 06 Dec 2026</p>`}
 const CATL={b15:'×1.5',b2:'×2',s15:'×1.5 + shift',s2:'×2 + shift'};
 function otSum(from,to){const g={},days=[];for(let d=from;d<=to;d=add(d,1)){const o=otInfo(d);if(o){days.push([d,o]);const x=g[o.cat]=g[o.cat]||{m:0,p:0};x.m+=o.m;x.p+=o.pay}}
  const rows=CORD.filter(k=>g[k]).map(k=>({k,m:g[k].m,p:Math.round(g[k].p)}));return{rows,days,m:rows.reduce((a,x)=>a+x.m,0),p:rows.reduce((a,x)=>a+x.p,0)}}
@@ -502,7 +503,7 @@ function vSet(){const cur=baseFor(todayISO().slice(0,7)),R=[...S.rates].sort((a,
  const ok=FIX.length>0&&FIX.every(f=>{let g=0;for(const x of f.L)g+=Array.isArray(x)?lineAmt(x[0],x[1]):P(x);const t=taxDue(P(f.pg)+g,f.m,2026)-P(f.pt),n=niFor(g,2026);return g===P(f.g)&&t===P(f.t)&&n===P(f.n)});
  if(!blkSet){const t=todayISO(),cb=sortedBlocks().find(b=>payOf(b)>t);if(cb)blkY=+cb.pm.slice(0,4)}
  const yb=sortedBlocks().filter(b=>+b.pm.slice(0,4)===blkY),ys=[...new Set(S.blocks.map(b=>+b.pm.slice(0,4)))].sort();
- return`<div class="top"><div class="t"><h1>Setup</h1><div class="sub">WorkTrack v1.29 · 28 Nov 2026</div></div></div>
+ return`<div class="top"><div class="t"><h1>Setup</h1><div class="sub">WorkTrack v1.30 · 06 Dec 2026</div></div></div>
  <div class="lbl">Salary</div>
  <div class="card"><div class="big" style="font-size:40px;margin-top:0">${money(P(cur.base))}<span class="sub" style="font-size:16px;letter-spacing:0;font-weight:600"> /month</span></div>
   <div class="sub">£${hourly(cur).toFixed(2)} an hour${ok?' · ✓ matches your last 6 payslips':''}</div>
@@ -524,7 +525,7 @@ function vSet(){const cur=baseFor(todayISO().slice(0,7)),R=[...S.rates].sort((a,
  <div class="card"><input data-bind="set.taxCode" value="${esc(S.set.taxCode)}" aria-label="Tax code" autocapitalize="characters"></div>
  <div class="lbl">Backup</div>
  <div class="card">${window.claude?'':`<button class="btn pri blk" data-a="saveBk">Save backup file</button><p class="sub" style="margin:8px 0 12px;text-align:center">${bkLast()?'Last backup '+fd(new Date(bkLast()).toISOString().slice(0,10),{year:'numeric'}):'No backup saved yet'} · save it to Files or iCloud Drive</p>`}<div class="btns" style="margin:0"><button class="btn" data-a="copyBk">Copy backup</button><button class="btn" data-a="shRestore">Restore</button></div><button class="btn blk" style="margin-top:10px" data-a="shAddSlips">Add payslips from a file</button></div>
- <div class="lbl">App</div><div class="card"><div class="go"><div><b>Check for updates</b><div class="sub">You have v1.29 · 28 Nov 2026</div></div><button class="btn" data-a="upd">Update</button></div></div>
+ <div class="lbl">App</div><div class="card"><div class="go"><div><b>Check for updates</b><div class="sub">You have v1.30 · 06 Dec 2026</div></div><button class="btn" data-a="upd">Update</button></div></div>
  <div class="foot"><span id="sync"></span><br><button class="btn red" data-a="reset">${confirmReset?'Tap again to erase everything':'Reset app'}</button></div>`}
 
 /* ================= sheets ================= */
@@ -533,18 +534,19 @@ function closeSheet(){SH=null;ov.classList.remove('on')}
 const head=(title,sub,nav)=>`<div class="grab"></div><div class="sh">${nav?`<button class="circ" data-a="${nav}" data-v="-1" aria-label="Previous">‹</button>`:''}<div class="t"><h2>${title}</h2>${sub?`<div class="sub">${sub}</div>`:''}</div>${nav?`<button class="circ" data-a="${nav}" data-v="1" aria-label="Next">›</button>`:''}<button class="circ" data-a="close" aria-label="Close">×</button></div>`;
 function dayRec(){return{st:SH.st,lvm:SH.st==='hrs'?Math.round((parseFloat(SH.lvh)||0)*60):0,ot:Math.round((parseFloat(SH.ot)||0)*60),mul:SH.mul?+SH.mul:undefined,cat:SH.cat||undefined}}
 function pvHTML(){const o=classify(SH.d,dayRec());if(!o)return'<span class="sub">No overtime</span>';
- return`<b>${money(lineAmt(o.m,o.rate))}</b> <span class="sub">· ${o.mul===2?'×2':'×1.5'}${o.elig?' + shift':''}</span>`}
+ return`<b>${money(lineAmt(o.m,o.rate))}</b> <span class="sub">· ×${rT(o.mul)}${o.elig?' + shift':''}</span>`}
 const SHEETS={
  day:()=>{const d=SH.d,b=blockOf(d),w=SH.st==='work'||SH.st==='half'||SH.st==='hrs',lv=isLv(SH.st);
   const nm=lv&&(S.days[d]||{}).nm;return head(fd(d,{weekday:'long',month:'short'}),(nm?esc(nm)+' · ':'')+(b?`Paid in ${pmName(b.pm,true).split(' ')[0]}`:''),'dayGo')+
   `<div class="step"><button data-a="otStep" data-v="-0.25" aria-label="Less overtime">−</button><div class="val" id="otv">${dd(parseFloat(SH.ot)||0)}h</div><button data-a="otStep" data-v="0.25" aria-label="More overtime">+</button></div>
   <div class="chips" style="justify-content:center">${['1','2','3.75','4','7.5'].map(v=>`<button data-a="otSet" data-v="${v}" class="${String(parseFloat(SH.ot)||0)===v?'on':''}">${v}h</button>`).join('')}</div>
+  <div class="lbl" style="text-align:center">Rate</div><div class="seg">${[['','Auto'],['1.5','×'+rT(ruleAt(d).mW)],['2','×'+rT(ruleAt(d).mS)]].map(([v,l])=>`<button data-a="dRate" data-v="${v}" class="${(SH.mul||'')===v?'on':''}">${l}</button>`).join('')}</div>
   <div class="pv" id="pv" style="text-align:center">${pvHTML()}</div>
   ${SH.more?`<div class="lbl">This day</div><div class="chips">${[['work','Working'],['off','Day off'],['leave','Holiday'],['sick','Sick'],['bank','Bank hol']].map(([k,l])=>`<button data-a="dSt" data-v="${k}" class="${(k==='leave'?lv:SH.st===k)?'on':''}">${l}</button>`).join('')}</div>
   ${lv?`<div class="seg">${[['leave','Full day'],['half','Half day'],['hrs','Hours']].map(([k,l])=>`<button data-a="dSt" data-v="${k}" class="${SH.st===k?'on':''}">${l}</button>`).join('')}</div>
    ${SH.st==='hrs'?`<div class="step"><button data-a="lvStep" data-v="-0.25" aria-label="Fewer holiday hours">−</button><div class="val" style="font-size:32px">${dd(SH.lvh)}h <span class="sub" style="font-size:14px;letter-spacing:0">holiday</span></div><button data-a="lvStep" data-v="0.25" aria-label="More holiday hours">+</button></div>`:''}`:''}
   ${w?`<div class="seg"><button data-a="dSh" data-v="E" class="${SH.shift==='E'?'on':''}">Early<small>06–14</small></button><button data-a="dSh" data-v="L" class="${SH.shift==='L'?'on':''}">Late<small>14–22</small></button></div>`:''}
-  ${SH.adv?`<div class="two">${f('Rate',`<select id="dMul"><option value="">Auto</option><option value="1.5"${SH.mul==='1.5'?' selected':''}>×${rT(ruleAt(d).mW)}</option><option value="2"${SH.mul==='2'?' selected':''}>×${rT(ruleAt(d).mS)}</option></select>`)}${f('Shift pay',`<select id="dCat"><option value="">Auto</option>${CORD.map(k=>`<option value="${k}"${SH.cat===k?' selected':''}>${({b15:'No, ×'+rT(ruleAt(d).mW),b2:'No, ×'+rT(ruleAt(d).mS),s15:'Yes, ×'+rT(ruleAt(d).mW),s2:'Yes, ×'+rT(ruleAt(d).mS)})[k]}</option>`).join('')}</select>`)}</div>`:`<button class="btn link" data-a="dAdv">Change the overtime rate</button>`}`
+  ${SH.adv?`<div>${f('Shift pay',`<select id="dCat"><option value="">Auto</option>${CORD.map(k=>`<option value="${k}"${SH.cat===k?' selected':''}>${({b15:'No, ×'+rT(ruleAt(d).mW),b2:'No, ×'+rT(ruleAt(d).mS),s15:'Yes, ×'+rT(ruleAt(d).mW),s2:'Yes, ×'+rT(ruleAt(d).mS)})[k]}</option>`).join('')}</select>`)}</div>`:`<button class="btn link" data-a="dAdv">Change shift pay</button>`}`
   :`<button class="btn link blk" data-a="dMore">Holiday, sick or shift swap</button>`}
   <button class="btn pri blk" style="margin-top:8px" data-a="dSave">Save</button>${S.days[d]?'<button class="btn red blk" data-a="dClear">Delete overtime and holiday for this day</button>':''}`},
  pick:()=>{const d=SH.d,x=S.days[d],o=otInfo(d),st=statusOf(d),b=blockOf(d);
@@ -657,12 +659,12 @@ function onSheetIn(e){const t=e.target;
   else{const p=parseFloat(val('prP').replace(',','.'));if(p>0&&old>0)document.getElementById('prB').value=(Math.round(old*(1+p/100))/100).toFixed(2)}
   SH.p=val('prP');SH.b=val('prB');SH.m=val('prM');const b=P(SH.b),RR=riseRule(SH.m),h=b>0?b*12/(52*RR.wk)/100:0;document.getElementById('rpv').innerHTML=h?riseHTML(h,h*RR.sh/100,SH.m):'<span class="sub">Type the salary to see the new rates.</span>'}
  if(['aG','aS','aN','aT','aI'].includes(t.id)){const e=document.getElementById('apv');if(e)e.innerHTML=actCheck()}
- if(t.id==='dMul'||t.id==='dCat'){SH.mul=val('dMul');SH.cat=val('dCat');document.getElementById('pv').innerHTML=pvHTML()}}
+ if(t.id==='dCat'){SH.cat=val('dCat');document.getElementById('pv').innerHTML=pvHTML()}}
 document.addEventListener('change',e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.f||!t.files||!t.files[0])return;t.files[0].text().then(x=>{const el=document.getElementById(t.dataset.f);if(el){el.value=x;flash('File loaded')}}).catch(()=>flash('Could not read that file'))});
 sheet.addEventListener('input',onSheetIn);sheet.addEventListener('change',onSheetIn);
 ov.addEventListener('click',e=>{if(e.target===ov)closeSheet()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SH)closeSheet()});
-function openDay(d){const x=S.days[d]||{};openSheet({type:'day',d,st:statusOf(d),shift:shiftOf(d),ot:x.ot?String(x.ot/60):'0',mul:x.mul?String(x.mul):'',cat:x.cat||'',adv:!!(x.mul||x.cat),more:!['work','off'].includes(statusOf(d))||!!(x.mul||x.cat),lvh:x.lvm?String(x.lvm/60):'1'})}
+function openDay(d){const x=S.days[d]||{};openSheet({type:'day',d,st:statusOf(d),shift:shiftOf(d),ot:x.ot?String(x.ot/60):'0',mul:x.mul?String(x.mul):'',cat:x.cat||'',adv:!!x.cat,more:!['work','off'].includes(statusOf(d))||!!x.cat,lvh:x.lvm?String(x.lvm/60):'1'})}
 function saveDay(){const m=Math.round((parseFloat(SH.ot)||0)*60);
  setDay(SH.d,{st:SH.st,shift:SH.shift,ot:m,mul:m&&SH.mul?+SH.mul:null,cat:m&&SH.cat?SH.cat:null,lvm:SH.st==='hrs'?Math.round((parseFloat(SH.lvh)||0)*60):null});save()}
 
@@ -679,7 +681,7 @@ const A={
  taxGo:t=>{taxY+=+t.dataset.v;chSel={net:null,ot:null};render()},
  bar:t=>{const[k,i]=t.dataset.v.split('|');chSel[k]=+i;render()},
  lyGo:t=>{lyY+=+t.dataset.v;render()},blkGo:t=>{blkY+=+t.dataset.v;blkSet=true;render()},
- addOT:()=>openDay(todayISO()),day:t=>openSheet({type:'pick',d:t.dataset.v}),
+ addOT:()=>openDay(todayISO()),day:t=>{const d=t.dataset.v;if((S.days[d]||{}).ot>0)openDay(d);else openSheet({type:'pick',d})},
  pickOT:()=>openDay(SH.d),pickMore:()=>{const d=SH.d;openDay(d);SH.more=true;renderSheet()},
  pickHol:()=>{const d=SH.d,x=S.days[d]||{},st=statusOf(d);openSheet({type:'hol',d,k:isLv(st)?st:'leave',lvh:x.lvm?String(x.lvm/60):'1'})},
  hK:t=>{SH.k=t.dataset.v;renderSheet()},
@@ -689,6 +691,7 @@ const A={
  dayGo:t=>{saveDay();const d=add(SH.d,+t.dataset.v);render();openDay(d)},
  otStep:t=>{SH.ot=String(Math.max(0,Math.min(24,(parseFloat(SH.ot)||0)+ +t.dataset.v)));renderSheet()},
  otSet:t=>{SH.ot=t.dataset.v;renderSheet()},
+ dRate:t=>{SH.mul=t.dataset.v;renderSheet()},
  dSt:t=>{SH.st=t.dataset.v;renderSheet()},dSh:t=>{SH.shift=t.dataset.v;renderSheet()},dAdv:()=>{SH.adv=true;renderSheet()},dMore:()=>{SH.more=true;renderSheet()},
  dClear:()=>{delete S.days[SH.d];save();closeSheet();render();flash('Day cleared')},
  lvStep:t=>{SH.lvh=String(Math.max(0.25,Math.min(S.set.dayMins/60,(parseFloat(SH.lvh)||0)+ +t.dataset.v)));renderSheet()},
