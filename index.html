@@ -243,7 +243,10 @@ const SEED=()=>({v:1,
 const FIX=[];
 /* ================= storage ================= */
 const KEY='worktrack.v1';
-function normalize(o){const d=SEED();if(!Array.isArray(o.rules)||!o.rules.length)o.rules=[defRule()];for(const[k,a]of Object.entries(o.actuals||{})){const sa=d.actuals[k];if(sa&&a.ytdG===sa.ytdG&&!a.ytdN){a.ytdN=sa.ytdN;a.ytdNet=sa.ytdNet}}if(o.set&&o.set.thr===240&&!o.set.thrV2){o.set.thr=225}if(o.set)o.set.thrV2=1;for(const k of Object.keys(d))if(o[k]==null)o[k]=d[k];o.set=Object.assign(d.set,o.set);return o}
+function normalize(o){const d=SEED();if(!Array.isArray(o.rules)||!o.rules.length)o.rules=[defRule()];
+ /* Dec 2026 payslip: Almac rounds the hourly rate to the penny before x1.5 / x2 (16.01 -> 24.015 / 32.02) */
+ for(const x of o.rates||[]){if(x.b15==='24.01689')x.b15='24.015';if(x.b2==='32.02252')x.b2='32.02'}
+ o.mig=o.mig||{};if(!o.mig.pd2612){const b=(o.blocks||[]).find(b=>b.pm==='2026-12');if(b&&!b.pay)b.pay='2026-12-22';o.mig.pd2612=1}for(const[k,a]of Object.entries(o.actuals||{})){const sa=d.actuals[k];if(sa&&a.ytdG===sa.ytdG&&!a.ytdN){a.ytdN=sa.ytdN;a.ytdNet=sa.ytdNet}}if(o.set&&o.set.thr===240&&!o.set.thrV2){o.set.thr=225}if(o.set)o.set.thrV2=1;for(const k of Object.keys(d))if(o[k]==null)o[k]=d[k];o.set=Object.assign(d.set,o.set);return o}
 function loadLocal(){try{const j=localStorage.getItem(KEY);if(j){const o=JSON.parse(j);if(o&&o.v===1)return o}}catch(e){}return null}
 let S=normalize(loadLocal()||SEED());
 let cloud=null,syncState='device',saveTimer=null,writing=false,again=false;
@@ -274,7 +277,7 @@ const DAYN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 function daysTxt(a){const o=[1,2,3,4,5,6,0].filter(x=>a.includes(x));const k=o.join();return k==='1,2,3,4,5'?'Mon–Fri':k==='1,2,3,4,5,6'?'Mon–Sat':k==='1,2,3,4,5,6,0'?'Every day':o.map(x=>DAYN[x]).join(', ')}
 function ruleSum(R){return[`${rT(R.wk)}h week, ${daysTxt(R.days)}`,R.rota==='EL'?'Early/Late weekly':R.rota==='E'?'Always early':'Always late',`Overtime ×${rT(R.mW)}, Sunday ×${rT(R.mS)}`,R.sh>0?`Shift allowance ${rT(R.sh)}%${R.thr!==''&&R.thr!=null?`, shift rate on overtime from ${rT(R.thr)}h days`:''}`:'No shift allowance',R.payMode==='day'?`Paid on the ${R.payDay}${['st','nd','rd'][((+R.payDay+90)%100-10)%10-1]||'th'}`:`Paid ${R.payN} working days before month end`,R.per==='544'?'4–5 week periods (5-4-4)':R.per==='calPrev'?'Calendar months, paid the month after':'Calendar months, paid the same month',R.hc?'Holiday Cal on':'No Holiday Cal'].join(' · ')}
 const rT=x=>String(Math.round(x*1000)/1000);
-function deriveRates(baseP,R){const h=baseP*12/(52*R.wk)/100,s=h*R.sh/100,r5=x=>(Math.round(x*1e5)/1e5).toFixed(5).replace(/0+$/,'').replace(/\.$/,'');return{prem:r5(s),b15:r5(h*R.mW),b2:r5(h*R.mS),s15:r5((h+s)*R.mW),s2:r5((h+s)*R.mS)}}
+function deriveRates(baseP,R){const h=baseP*12/(52*R.wk)/100,hp=Math.round(h*100)/100,s=h*R.sh/100,r5=x=>(Math.round(x*1e5)/1e5).toFixed(5).replace(/0+$/,'').replace(/\.$/,'');return{prem:r5(s),b15:r5(hp*R.mW),b2:r5(hp*R.mS),s15:r5((h+s)*R.mW),s2:r5((h+s)*R.mS)}}
 const byFrom=()=>[...S.rates].sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0);
 function rateAt(d){const R=byFrom();let r=R[0];for(const x of R)if(x.from<=d)r=x;return r}
 function baseFor(pm){const R=[...S.rates].sort((a,b)=>a.payFrom<b.payFrom?-1:1);let r=R[0];for(const x of R)if(x.payFrom<=pm)r=x;return r}
@@ -431,7 +434,7 @@ function vPay(){const L=payList(),np=nextPm(),pm=payPm&&L.includes(payPm)?payPm:
   <div class="sec">DEDUCTIONS</div>${c.tax<0?`<div class="ln"><span>Tax refund<span class="s">overpaid earlier this tax year</span></span><span class="r">+${money(-c.tax)}</span></div>`:`<div class="ln"><span>Tax<span class="s">${esc(c.code)}${codeNote(c.code)?' · '+codeNote(c.code):''}</span></span><span class="r neg">−${money(c.tax)}</span></div>`}<div class="ln"><span>National Insurance</span><span class="r neg">−${money(c.ni)}</span></div>${c.AT.map(x=>`<div class="ln"><span>${esc(x.l)}<span class="s">after tax</span></span><span class="r neg">${money(x.p)}</span></div>`).join('')}
   <div class="ln tot"><span>Take-home</span><span class="r">${money(c.net)}</span></div>
   ${act?`<p class="sub" style="margin:8px 0 0">${Math.abs(P(a.net)-c.net)<=1?'✓ Matches your payslip.':`Your payslip says ${money(P(a.net))}, ${money(Math.abs(P(a.net)-c.net))} ${P(a.net)>c.net?'more':'less'} than this estimate.`}</p>`:''}</div>`}`}
- ${(b&&payOf(b)<=todayISO())||act?`<div class="btns"><button class="btn" data-a="shPayslip">${act?'Edit payslip':'Add payslip'}</button><button class="btn" data-a="shExtra">Extra pay</button></div>`:`<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="shExtra">Extra pay</button></div>`}<p class="foot">WorkTrack v1.30 · 06 Dec 2026</p>`}
+ ${(b&&payOf(b)<=todayISO())||act?`<div class="btns"><button class="btn" data-a="shPayslip">${act?'Edit payslip':'Add payslip'}</button><button class="btn" data-a="shExtra">Extra pay</button></div>`:`<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-a="shExtra">Extra pay</button></div>`}<p class="foot">WorkTrack v1.31 · 17 Dec 2026</p>`}
 const CATL={b15:'×1.5',b2:'×2',s15:'×1.5 + shift',s2:'×2 + shift'};
 function otSum(from,to){const g={},days=[];for(let d=from;d<=to;d=add(d,1)){const o=otInfo(d);if(o){days.push([d,o]);const x=g[o.cat]=g[o.cat]||{m:0,p:0};x.m+=o.m;x.p+=o.pay}}
  const rows=CORD.filter(k=>g[k]).map(k=>({k,m:g[k].m,p:Math.round(g[k].p)}));return{rows,days,m:rows.reduce((a,x)=>a+x.m,0),p:rows.reduce((a,x)=>a+x.p,0)}}
@@ -503,7 +506,7 @@ function vSet(){const cur=baseFor(todayISO().slice(0,7)),R=[...S.rates].sort((a,
  const ok=FIX.length>0&&FIX.every(f=>{let g=0;for(const x of f.L)g+=Array.isArray(x)?lineAmt(x[0],x[1]):P(x);const t=taxDue(P(f.pg)+g,f.m,2026)-P(f.pt),n=niFor(g,2026);return g===P(f.g)&&t===P(f.t)&&n===P(f.n)});
  if(!blkSet){const t=todayISO(),cb=sortedBlocks().find(b=>payOf(b)>t);if(cb)blkY=+cb.pm.slice(0,4)}
  const yb=sortedBlocks().filter(b=>+b.pm.slice(0,4)===blkY),ys=[...new Set(S.blocks.map(b=>+b.pm.slice(0,4)))].sort();
- return`<div class="top"><div class="t"><h1>Setup</h1><div class="sub">WorkTrack v1.30 · 06 Dec 2026</div></div></div>
+ return`<div class="top"><div class="t"><h1>Setup</h1><div class="sub">WorkTrack v1.31 · 17 Dec 2026</div></div></div>
  <div class="lbl">Salary</div>
  <div class="card"><div class="big" style="font-size:40px;margin-top:0">${money(P(cur.base))}<span class="sub" style="font-size:16px;letter-spacing:0;font-weight:600"> /month</span></div>
   <div class="sub">£${hourly(cur).toFixed(2)} an hour${ok?' · ✓ matches your last 6 payslips':''}</div>
@@ -525,7 +528,7 @@ function vSet(){const cur=baseFor(todayISO().slice(0,7)),R=[...S.rates].sort((a,
  <div class="card"><input data-bind="set.taxCode" value="${esc(S.set.taxCode)}" aria-label="Tax code" autocapitalize="characters"></div>
  <div class="lbl">Backup</div>
  <div class="card">${window.claude?'':`<button class="btn pri blk" data-a="saveBk">Save backup file</button><p class="sub" style="margin:8px 0 12px;text-align:center">${bkLast()?'Last backup '+fd(new Date(bkLast()).toISOString().slice(0,10),{year:'numeric'}):'No backup saved yet'} · save it to Files or iCloud Drive</p>`}<div class="btns" style="margin:0"><button class="btn" data-a="copyBk">Copy backup</button><button class="btn" data-a="shRestore">Restore</button></div><button class="btn blk" style="margin-top:10px" data-a="shAddSlips">Add payslips from a file</button></div>
- <div class="lbl">App</div><div class="card"><div class="go"><div><b>Check for updates</b><div class="sub">You have v1.30 · 06 Dec 2026</div></div><button class="btn" data-a="upd">Update</button></div></div>
+ <div class="lbl">App</div><div class="card"><div class="go"><div><b>Check for updates</b><div class="sub">You have v1.31 · 17 Dec 2026</div></div><button class="btn" data-a="upd">Update</button></div></div>
  <div class="foot"><span id="sync"></span><br><button class="btn red" data-a="reset">${confirmReset?'Tap again to erase everything':'Reset app'}</button></div>`}
 
 /* ================= sheets ================= */
